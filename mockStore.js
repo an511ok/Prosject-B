@@ -1,7 +1,7 @@
 import { categories, orderedSpecies, series, species } from "./data.js";
 
 const DB_NAME = "reality-catch-demo";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const AUTH_KEY = "reality-catch-demo-auth";
 const DEMO_USER = { uid: "local-demo-user", displayName: "自然觀察者", email: "demo@example.local" };
 
@@ -9,11 +9,18 @@ function openDb() {
   return new Promise((resolve, reject) => {
     if (!("indexedDB" in window)) return reject(new Error("此瀏覽器不支援本機資料保存。請改用新版 Chrome、Safari 或 Edge。"));
     const request = indexedDB.open(DB_NAME, DB_VERSION);
-    request.onupgradeneeded = () => {
+    request.onupgradeneeded = (event) => {
       const db = request.result;
       if (!db.objectStoreNames.contains("observations")) db.createObjectStore("observations", { keyPath: "id" });
       if (!db.objectStoreNames.contains("progress")) db.createObjectStore("progress", { keyPath: "key" });
       if (!db.objectStoreNames.contains("users")) db.createObjectStore("users", { keyPath: "uid" });
+      if (event.oldVersion > 0) {
+        const tx = request.transaction;
+        tx.objectStore("observations").clear();
+        tx.objectStore("progress").clear();
+        tx.objectStore("users").clear();
+        try { localStorage.removeItem(AUTH_KEY); } catch { /* local storage may be unavailable */ }
+      }
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error || new Error("無法開啟本機資料庫。"));

@@ -175,10 +175,7 @@ button:disabled { opacity: .65; cursor: wait; }
 .clue-card.sky { background: #e8eeee; }
 .clue-top { position: absolute; top: 21px; left: 23px; right: 23px; display: flex; justify-content: space-between; align-items: center; z-index: 1; }
 .clue-label { color: #78836f; font-size: 10px; font-weight: 700; }
-.difficulty-tag { padding: 6px 10px; border-radius: 20px; font-size: 9px; }
-.difficulty-1 { color: #5c7655; background: #d9e4d0; }
-.difficulty-2 { color: #987851; background: #f0e7d2; }
-.difficulty-3 { color: #a46f5e; background: #f3e1d9; }
+.level-tag { padding: 6px 10px; border-radius: 20px; color: #5c7655; background: #d9e4d0; font-size: 9px; }
 .clue-emblem { position: absolute; right: 0; bottom: -26px; color: #c2cdb3; opacity: .65; font-size: 275px; line-height: 1; transform: rotate(-12deg); }
 .sky .clue-emblem { color: #bed0d2; }
 .clue-content { position: relative; z-index: 1; width: min(440px, 76%); padding: 72px 0 28px 26px; }
@@ -229,8 +226,9 @@ button:disabled { opacity: .65; cursor: wait; }
 .all-done-card p { color: var(--muted); font-size: 12px; }
 
 /* Collection */
-.collection-summary { display: flex; justify-content: space-between; padding-bottom: 10px; border-bottom: 1px solid #e2e5de; color: #687266; font-size: 10px; }
-.collection-summary span + span { color: #92998e; }
+.collection-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid #e2e5de; color: #687266; font-size: 10px; }
+.collection-sort { display: flex; align-items: center; gap: 8px; color: #92998e; }
+.collection-sort select { min-height: 36px; padding: 0 11px; border: 1px solid #e2e5de; border-radius: 5px; color: #56604f; background: white; font: inherit; cursor: pointer; }
 .observation-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; padding-top: 15px; }
 .observation-card { overflow: hidden; border: 1px solid #e6e9e2; border-radius: 8px; background: white; }
 .observation-photo { height: 174px; position: relative; background: #e8ece4; overflow: hidden; }
@@ -497,6 +495,8 @@ button:disabled { opacity: .65; cursor: wait; }
   .observation-card-heading h3 { font-size: 13px; }
   .record-points { padding: 4px 6px; font-size: 10px; }
   .collection-summary { font-size: 8px; }
+  .collection-sort { gap: 5px; }
+  .collection-sort select { min-height: 40px; padding: 0 9px; }
   .achievement-score { grid-template-columns: 42px 1fr; gap: 11px; padding: 14px; }
   .achievement-score-mark { width: 38px; height: 38px; font-size: 18px; }
   .achievement-progress { grid-column: 1 / -1; padding: 12px 0 0; border-top: 1px solid #ffffff35; border-left: 0; gap: 12px; }
