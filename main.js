@@ -1,6 +1,7 @@
 import { categories, orderedSpecies, series, species, tags } from "./data.js";
 import { mockStore } from "./mockStore.js";
-import { firebaseConfigured, signInWithGoogle, signOutFirebaseUser, subscribeToAuthState } from "./firebase-auth.js";
+import { firebaseConfigured } from "./firebase-config.js";
+import { signInWithGoogle, signOutFirebaseUser, subscribeToAuthState } from "./firebase-auth.js";
 
 const app = document.querySelector("#app");
 const toastRegion = document.querySelector("#toast-region");
