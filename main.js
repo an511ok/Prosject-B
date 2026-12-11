@@ -1,9 +1,10 @@
 import { categories, orderedSpecies, series, species, tags } from "./data.js";
 import { mockStore } from "./mockStore.js";
+import { firebaseConfigured, signInWithGoogle, signOutFirebaseUser, subscribeToAuthState } from "./firebase-auth.js";
 
 const app = document.querySelector("#app");
 const toastRegion = document.querySelector("#toast-region");
-const state = { user: mockStore.currentUser(), page: "home", category: "plant", collectionSort: "newest", snapshot: { observations: [], progress: [], points: 0 }, modal: false, photoBlob: null, photoUrl: "", selectedSpeciesId: "", selectedLevelId: "", selectedTags: [], search: "", saving: false };
+const state = { user: null, authReady: false, page: "home", category: "plant", collectionSort: "newest", snapshot: { observations: [], progress: [], points: 0 }, modal: false, photoBlob: null, photoUrl: "", selectedSpeciesId: "", selectedLevelId: "", selectedTags: [], search: "", saving: false };
 let recordUrls = [];
 let toastTimer;
 
@@ -28,11 +29,35 @@ async function refresh() {
   if (state.user) {
     try {
       state.snapshot = await mockStore.getSnapshot(state.user);
-      if (!mockStore.currentUser()) state.user = null;
     }
     catch (error) { toast(error.message || "讀取本機資料時發生問題。", "error"); }
   } else state.snapshot = { observations: [], progress: [], points: 0 };
   render();
+}
+
+async function applyAuthUser(firebaseUser) {
+  state.user = firebaseUser ? {
+    uid: firebaseUser.uid,
+    displayName: firebaseUser.displayName || firebaseUser.email || "Google 使用者",
+    email: firebaseUser.email || "",
+    photoURL: firebaseUser.photoURL || "",
+  } : null;
+  state.authReady = true;
+  if (state.user) {
+    try { await mockStore.claimLegacyDemoData(state.user); }
+    catch (error) { toast(error.message || "移轉舊觀察紀錄時發生問題。", "error"); }
+  }
+  await refresh();
+}
+
+function authErrorMessage(error) {
+  const messages = {
+    "auth/unauthorized-domain": "此網站網域尚未加入 Firebase Authentication 的授權網域。",
+    "auth/popup-blocked": "瀏覽器封鎖了登入視窗，請允許此網站開啟登入視窗後重試。",
+    "auth/popup-closed-by-user": "你已關閉 Google 登入視窗。",
+    "auth/cancelled-popup-request": "登入視窗已取消，請再試一次。",
+  };
+  return messages[error?.code] || error?.message || "Google 登入失敗，請稍後再試。";
 }
 
 function safePhotoUrl(blob) {
@@ -123,19 +148,21 @@ async function importBackup(file) {
 
 function render() {
   clearRecordUrls();
+  if (!state.authReady) { app.innerHTML = `<main class="auth-loading" role="status">正在確認登入狀態…</main>`; return; }
   if (!state.user) { app.innerHTML = renderLogin(); return; }
-  app.innerHTML = `${renderHeader()}<main class="main-shell">${renderPage()}</main>${renderMobileNav()}${state.modal ? renderObservationModal() : ""}<footer class="demo-footer"><span>示範模式・資料只保存在此瀏覽器</span><button class="text-button" data-action="export-backup">匯出備份</button><button class="text-button" data-action="import-backup">還原備份</button><input id="backup-file" class="visually-hidden" type="file" accept="application/json,.json"/><button class="text-button" data-action="clear-data">清除示範資料</button></footer>`;
+  app.innerHTML = `${renderHeader()}<main class="main-shell">${renderPage()}</main>${renderMobileNav()}${state.modal ? renderObservationModal() : ""}<footer class="demo-footer"><span>登入使用 Firebase・觀察資料保存在此瀏覽器</span><button class="text-button" data-action="export-backup">匯出備份</button><button class="text-button" data-action="import-backup">還原備份</button><input id="backup-file" class="visually-hidden" type="file" accept="application/json,.json"/><button class="text-button" data-action="clear-data">清除觀察資料</button></footer>`;
   if (state.modal) document.querySelector("#species-search")?.focus();
   app.querySelectorAll('input[type="file"]').forEach((input) => input.addEventListener("cancel", () => toast(input.id === "backup-file" ? "未選取備份，資料沒有變更。" : "未選取新照片，原有照片會保留。", "info")));
 }
 
 function renderLogin() {
-  return `<main class="login-layout"><section class="login-art" aria-label="自然觀察主視覺"><div class="art-orbit orbit-one"></div><div class="art-orbit orbit-two"></div><div class="art-leaf leaf-one">✿</div><div class="art-leaf leaf-two">❧</div><div class="art-bird">⌁</div><div class="art-caption"><span class="eyebrow">NOTICE THE EVERYDAY</span><h2>把好奇心，<br/>帶進日常風景。</h2><p>慢下來，看看身邊正發生什麼。</p></div></section><section class="login-content"><a class="brand" href="#" aria-label="現實抓寶首頁"><span class="brand-mark">野</span><span><b>現實抓寶</b><small>FIELD NOTES</small></span></a><div class="login-copy"><div class="eyebrow">你的自然觀察日誌</div><h1>附近的自然，<br/><em>值得多看一眼。</em></h1><p>跟著小線索出發，認識身邊的植物與鳥類。每一次發現，都成為你的收藏。</p><button class="button button-dark login-button" data-action="login"><span class="google-g">G</span>使用 Google 登入 <span class="button-arrow">↗</span></button><p class="login-help">此為本機示範登入，不會連接 Google 帳號。</p></div><div class="login-bottom"><span>🌿 不採摘・不捕捉・保持安靜</span><span>版本 1.1 示範版</span></div></section><div class="demo-ribbon"><span class="status-dot"></span> 本機示範環境</div></main>`;
+  const loginHelp = firebaseConfigured ? "登入由 Firebase Authentication 驗證；觀察紀錄仍保存在此瀏覽器。" : "Firebase Web App 設定尚未完成，請填入 firebase-config.js 後啟用登入。";
+  return `<main class="login-layout"><section class="login-art" aria-label="自然觀察主視覺"><div class="art-orbit orbit-one"></div><div class="art-orbit orbit-two"></div><div class="art-leaf leaf-one">✿</div><div class="art-leaf leaf-two">❧</div><div class="art-bird">⌁</div><div class="art-caption"><span class="eyebrow">NOTICE THE EVERYDAY</span><h2>把好奇心，<br/>帶進日常風景。</h2><p>慢下來，看看身邊正發生什麼。</p></div></section><section class="login-content"><a class="brand" href="#" aria-label="現實抓寶首頁"><span class="brand-mark">野</span><span><b>現實抓寶</b><small>FIELD NOTES</small></span></a><div class="login-copy"><div class="eyebrow">你的自然觀察日誌</div><h1>附近的自然，<br/><em>值得多看一眼。</em></h1><p>跟著小線索出發，認識身邊的植物與鳥類。每一次發現，都成為你的收藏。</p><button class="button button-dark login-button" data-action="login" ${firebaseConfigured ? "" : "disabled"}><span class="google-g">G</span>${firebaseConfigured ? "使用 Google 登入" : "Firebase 尚未設定"} <span class="button-arrow">↗</span></button><p class="login-help">${esc(loginHelp)}</p></div><div class="login-bottom"><span>🌿 不採摘・不捕捉・保持安靜</span><span>Firebase Authentication</span></div></section><div class="demo-ribbon"><span class="status-dot"></span> Google 帳號登入</div></main>`;
 }
 
 function renderHeader() {
   const links = [{ id: "home", label: "總覽", icon: "⌂" }, { id: "explore", label: "探索", icon: "⌕" }, { id: "collection", label: "收藏", icon: "▤" }, { id: "achievements", label: "成就", icon: "✳" }];
-  return `<header class="site-header"><div class="header-inner"><a class="brand" href="#" data-action="go" data-page="home"><span class="brand-mark">野</span><span><b>現實抓寶</b><small>FIELD NOTES</small></span></a><nav class="desktop-nav" aria-label="主要導覽">${links.map((link) => `<button class="nav-link ${state.page === link.id ? "active" : ""}" data-action="go" data-page="${link.id}"><span>${link.icon}</span>${link.label}</button>`).join("")}</nav><div class="header-user"><div class="avatar">觀</div><div class="user-meta"><b>${esc(state.user.displayName)}</b><small>示範帳號</small></div><button class="icon-button logout-button" aria-label="登出示範帳號" title="登出" data-action="logout">↗</button></div></div></header>`;
+  return `<header class="site-header"><div class="header-inner"><a class="brand" href="#" data-action="go" data-page="home"><span class="brand-mark">野</span><span><b>現實抓寶</b><small>FIELD NOTES</small></span></a><nav class="desktop-nav" aria-label="主要導覽">${links.map((link) => `<button class="nav-link ${state.page === link.id ? "active" : ""}" data-action="go" data-page="${link.id}"><span>${link.icon}</span>${link.label}</button>`).join("")}</nav><div class="header-user"><div class="avatar">觀</div><div class="user-meta"><b>${esc(state.user.displayName)}</b><small>Google 帳號</small></div><button class="icon-button logout-button" aria-label="登出 Google 帳號" title="登出" data-action="logout">↗</button></div></div></header>`;
 }
 
 function renderMobileNav() {
@@ -245,11 +272,14 @@ app.addEventListener("click", async (event) => {
   const action = button.dataset.action;
   if (action === "backdrop" && event.target !== button) return;
   if (action === "login") {
-    button.disabled = true; button.innerHTML = `<span class="spinner"></span>正在開啟示範帳號…`;
-    try { state.user = await mockStore.signIn(); state.page = "home"; await refresh(); }
-    catch (error) { render(); toast(error.message || "示範登入失敗，請再試一次。", "error"); }
+    button.disabled = true; button.innerHTML = `<span class="spinner"></span>正在開啟 Google 登入…`;
+    try { await signInWithGoogle(); state.page = "home"; }
+    catch (error) { render(); toast(authErrorMessage(error), "error"); }
   }
-  if (action === "logout") { mockStore.signOut(); state.user = null; state.modal = false; resetPhoto(); await refresh(); }
+  if (action === "logout") {
+    try { await signOutFirebaseUser(); state.modal = false; resetPhoto(); await applyAuthUser(null); }
+    catch (error) { toast(authErrorMessage(error), "error"); }
+  }
   if (action === "go") { state.page = button.dataset.page; state.modal = false; resetPhoto(); await refresh(); }
   if (action === "category") { state.category = button.dataset.category; state.selectedLevelId = ""; if (state.modal) { state.selectedSpeciesId = ""; state.selectedTags = []; state.search = ""; } await refresh(); }
   if (action === "select-level") { state.selectedLevelId = button.dataset.species; state.page = "explore"; render(); }
@@ -308,4 +338,15 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && state.modal && !state.saving) { state.modal = false; resetPhoto(); state.selectedSpeciesId = ""; state.selectedTags = []; render(); }
 });
 
-refresh();
+subscribeToAuthState(applyAuthUser, (error) => {
+  state.authReady = true;
+  state.user = null;
+  state.snapshot = { observations: [], progress: [], points: 0 };
+  render();
+  toast(authErrorMessage(error), "error");
+}).catch((error) => {
+  state.authReady = true;
+  state.user = null;
+  render();
+  toast(authErrorMessage(error), "error");
+});

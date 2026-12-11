@@ -68,6 +68,8 @@ button:disabled { opacity: .65; cursor: wait; }
 .login-button .google-g { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; color: #4560a8; background: white; font-weight: 700; font-size: 14px; }
 .login-button .button-arrow { margin-left: auto; }
 .login-help { text-align: center; font-size: 11px !important; color: #a0a69c !important; }
+.login-button:disabled { opacity: .55; cursor: not-allowed; }
+.auth-loading { min-height: 100vh; display: grid; place-items: center; color: #77836f; background: #f5f6f1; font-size: 14px; }
 .login-bottom { display: flex; justify-content: space-between; gap: 15px; color: #929b8e; font-size: 10px; }
 .demo-ribbon { position: absolute; top: 26px; right: 30px; border: 1px solid #dfe4d9; padding: 8px 12px; border-radius: 30px; color: #7c8677; font-size: 10px; background: #ffffffd9; }
 .status-dot, .category-state i, .clue-label i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #8aaa6b; margin-right: 6px; }

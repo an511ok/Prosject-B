@@ -2,8 +2,8 @@ import { categories, orderedSpecies, series, species } from "./data.js";
 
 const DB_NAME = "reality-catch-demo";
 const DB_VERSION = 2;
-const AUTH_KEY = "reality-catch-demo-auth";
-const DEMO_USER = { uid: "local-demo-user", displayName: "自然觀察者", email: "demo@example.local" };
+const LEGACY_DEMO_UID = "local-demo-user";
+const LEGACY_AUTH_KEY = "reality-catch-demo-auth";
 
 function openDb() {
   return new Promise((resolve, reject) => {
@@ -19,7 +19,7 @@ function openDb() {
         tx.objectStore("observations").clear();
         tx.objectStore("progress").clear();
         tx.objectStore("users").clear();
-        try { localStorage.removeItem(AUTH_KEY); } catch { /* local storage may be unavailable */ }
+        try { localStorage.removeItem(LEGACY_AUTH_KEY); } catch { /* local storage may be unavailable */ }
       }
     };
     request.onsuccess = () => resolve(request.result);
@@ -42,26 +42,37 @@ async function readAll(storeName) {
 }
 
 export const mockStore = {
-  currentUser() {
-    try { return localStorage.getItem(AUTH_KEY) ? DEMO_USER : null; }
-    catch { return null; }
-  },
-  async signIn() {
-    await new Promise((resolve) => setTimeout(resolve, 350));
-    if (!navigator.onLine) throw new Error("目前沒有網路連線，請確認連線後再試一次。 ");
+  async claimLegacyDemoData(user) {
+    if (!user) return;
     const db = await openDb();
     await new Promise((resolve, reject) => {
-      const tx = db.transaction("users", "readwrite");
-      tx.objectStore("users").put({ ...DEMO_USER, createdAt: new Date().toISOString() });
+      const tx = db.transaction(["observations", "progress"], "readwrite");
+      const observationStore = tx.objectStore("observations");
+      const progressStore = tx.objectStore("progress");
+      const observationRequest = observationStore.getAll();
+      const progressRequest = progressStore.getAll();
+      let observations;
+      let progress;
+      let failed = false;
+      const migrate = () => {
+        if (failed || !observations || !progress) return;
+        const userProgressSpecies = new Set(progress.filter((item) => item.uid === user.uid).map((item) => item.speciesId));
+        observations.filter((item) => item.uid === LEGACY_DEMO_UID).forEach((item) => {
+          observationStore.put({ ...item, uid: user.uid });
+        });
+        progress.filter((item) => item.uid === LEGACY_DEMO_UID).forEach((item) => {
+          const key = `${user.uid}_${item.speciesId}`;
+          if (!userProgressSpecies.has(item.speciesId)) progressStore.put({ ...item, uid: user.uid, key });
+          progressStore.delete(item.key);
+        });
+      };
+      observationRequest.onsuccess = () => { observations = observationRequest.result; migrate(); };
+      progressRequest.onsuccess = () => { progress = progressRequest.result; migrate(); };
+      observationRequest.onerror = progressRequest.onerror = () => { failed = true; try { tx.abort(); } catch { /* handled by transaction events */ } };
       tx.oncomplete = resolve;
-      tx.onerror = () => reject(tx.error);
-    });
-    db.close();
-    localStorage.setItem(AUTH_KEY, "signed-in");
-    return DEMO_USER;
-  },
-  signOut() {
-    localStorage.removeItem(AUTH_KEY);
+      tx.onabort = () => reject(tx.error || new Error("無法移轉本機示範紀錄。"));
+      tx.onerror = () => reject(tx.error || new Error("無法移轉本機示範紀錄。"));
+    }).finally(() => db.close());
   },
   async getSnapshot(user) {
     if (!user) throw new Error("請先登入示範帳號，再查看個人資料。");
@@ -143,7 +154,7 @@ export const mockStore = {
       tx.objectStore("observations").clear(); tx.objectStore("progress").clear(); tx.objectStore("users").clear();
       tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
     });
-    db.close(); localStorage.removeItem(AUTH_KEY);
+    db.close(); localStorage.removeItem(LEGACY_AUTH_KEY);
   },
 };
 
