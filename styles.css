@@ -209,7 +209,9 @@ button:disabled { opacity: .65; cursor: wait; }
 .section-heading.compact { margin: 0 0 11px; }
 .section-heading.compact h2 { font-size: 16px; }
 .sequence-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.sequence-item { min-height: 68px; display: flex; align-items: center; gap: 10px; padding: 11px 13px; border: 1px solid #e8eae4; border-radius: 7px; background: white; }
+.sequence-item { width: 100%; min-height: 68px; display: flex; align-items: center; gap: 10px; padding: 11px 13px; border: 1px solid #e8eae4; border-radius: 7px; color: inherit; background: white; font: inherit; text-align: left; cursor: pointer; transition: border-color .2s, background .2s, transform .2s; }
+.sequence-item:hover { border-color: #cbd5c3; background: #fbfcf9; }
+.sequence-item:focus-visible { outline: 2px solid #748969; outline-offset: 2px; }
 .sequence-step { width: 31px; height: 31px; flex: 0 0 auto; border-radius: 50%; display: grid; place-items: center; color: #9ca598; background: #f0f2ee; font-size: 11px; }
 .is-done .sequence-step { color: #52704c; background: #e6eddf; }
 .is-current .sequence-step { color: white; background: #627a58; }

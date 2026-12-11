@@ -95,10 +95,6 @@ export const mockStore = {
     await new Promise((resolve) => setTimeout(resolve, 550));
     const chosenSpecies = species.find((item) => item.id === speciesId && item.category === category);
     if (!chosenSpecies) throw new Error("找不到所選物種，請重新選擇。");
-    const userProgress = (await readAll("progress")).filter((item) => item.uid === user.uid);
-    const completed = new Set(userProgress.map((item) => item.speciesId));
-    const currentTarget = orderedSpecies(category).find((item) => !completed.has(item.id));
-    const matchesCurrentTarget = currentTarget?.id === speciesId;
     const observedAt = new Date().toISOString();
     const db = await openDb();
     const key = `${user.uid}_${speciesId}`;
@@ -124,16 +120,16 @@ export const mockStore = {
       const progressStore = tx.objectStore("progress");
       const existingReq = progressStore.get(key);
       existingReq.onsuccess = () => {
-        const isFirstTargetCompletion = matchesCurrentTarget && !existingReq.result;
-        const pointsAwarded = isFirstTargetCompletion ? chosenSpecies.score : 0;
+        const isFirstCompletion = !existingReq.result;
+        const pointsAwarded = isFirstCompletion ? chosenSpecies.score : 0;
         const observation = {
           id: observationId, uid: user.uid, speciesId, category, photoPath: `local-demo/${observationId}/photo`,
           photoBlob, observedAt, createdAt: observedAt, tags: selectedTags, pointsAwarded,
-          completedTarget: isFirstTargetCompletion,
+          completedTarget: isFirstCompletion,
         };
-        result = { observation, completedTarget: isFirstTargetCompletion, pointsAwarded };
+        result = { observation, completedTarget: isFirstCompletion, pointsAwarded };
         tx.objectStore("observations").add(observation);
-        if (isFirstTargetCompletion) {
+        if (isFirstCompletion) {
           progressStore.add({ key, uid: user.uid, speciesId, seriesId: chosenSpecies.seriesId, completedAt: observedAt, pointsAwarded });
         }
       };
