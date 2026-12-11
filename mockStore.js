@@ -73,6 +73,22 @@ export const mockStore = {
       points: progress.reduce((sum, item) => sum + item.pointsAwarded, 0),
     };
   },
+  async restoreBackup(user, { observations, progress }) {
+    if (!user) throw new Error("登入狀態已失效，請重新登入後再還原。");
+    const db = await openDb();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(["observations", "progress"], "readwrite");
+      const observationStore = tx.objectStore("observations");
+      const progressStore = tx.objectStore("progress");
+      observationStore.clear();
+      progressStore.clear();
+      observations.forEach((item) => observationStore.put({ ...item, uid: user.uid }));
+      progress.forEach((item) => progressStore.put({ ...item, uid: user.uid, key: `${user.uid}_${item.speciesId}` }));
+      tx.oncomplete = resolve;
+      tx.onabort = () => reject(tx.error || new Error("還原失敗，原有紀錄沒有變更。"));
+      tx.onerror = () => reject(tx.error || new Error("還原失敗，原有紀錄沒有變更。"));
+    }).finally(() => db.close());
+  },
   async saveObservation(user, { category, speciesId, tags: selectedTags, photoBlob }) {
     if (!user) throw new Error("登入狀態已失效，請重新登入後再保存。");
     if (!navigator.onLine) throw new Error("目前沒有網路連線，紀錄尚未保存。請連線後重試。");

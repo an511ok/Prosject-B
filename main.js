@@ -39,12 +39,93 @@ function safePhotoUrl(blob) {
 }
 function clearRecordUrls() { recordUrls.forEach((url) => URL.revokeObjectURL(url)); recordUrls = []; }
 
+function readBlobAsDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error("備份照片讀取失敗，請稍後再試。"));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function backupPhotoFromDataUrl(value) {
+  const match = /^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/.exec(value || "");
+  if (!match) throw new Error("備份中的照片格式不正確，請選擇由本程式匯出的 JSON 備份。");
+  const binary = atob(match[1]);
+  if (binary.length > 10 * 1024 * 1024) throw new Error("備份中的單張照片超過 10 MB，無法還原。");
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return new Blob([bytes], { type: "image/jpeg" });
+}
+
+function validateBackup(payload) {
+  if (!payload || payload.format !== "reality-catch-backup" || payload.version !== 1 || !Array.isArray(payload.observations) || !Array.isArray(payload.progress)) {
+    throw new Error("這不是支援的現實抓寶備份檔。");
+  }
+  if (payload.observations.length > 5000 || payload.progress.length > species.length) throw new Error("備份筆數超出可還原範圍。");
+  const ids = new Set();
+  const observations = payload.observations.map((item) => {
+    const chosen = species.find((entry) => entry.id === item?.speciesId && entry.category === item?.category);
+    const observedAt = Date.parse(item?.observedAt);
+    if (!chosen || typeof item.id !== "string" || !item.id || ids.has(item.id) || !Number.isFinite(observedAt)) throw new Error("備份包含無效或重複的觀察紀錄。");
+    ids.add(item.id);
+    if (!Array.isArray(item.tags) || item.tags.some((tag) => !tags[item.category].includes(tag))) throw new Error("備份包含不支援的觀察標籤。");
+    if (typeof item.completedTarget !== "boolean" || !Number.isFinite(item.pointsAwarded) || item.pointsAwarded < 0 || item.pointsAwarded > chosen.score || item.completedTarget !== (item.pointsAwarded === chosen.score)) throw new Error("備份中的點數資料不正確。");
+    const photoBlob = backupPhotoFromDataUrl(item.photoDataUrl);
+    const { photoDataUrl, ...record } = item;
+    return { ...record, observedAt: new Date(observedAt).toISOString(), photoBlob };
+  });
+  const completedSpecies = new Set();
+  const progress = payload.progress.map((item) => {
+    const chosen = species.find((entry) => entry.id === item?.speciesId);
+    const completedAt = Date.parse(item?.completedAt);
+    if (!chosen || !Number.isFinite(completedAt) || item.seriesId !== chosen.seriesId || item.pointsAwarded !== chosen.score || completedSpecies.has(item.speciesId)) throw new Error("備份中的解鎖進度不正確。");
+    completedSpecies.add(item.speciesId);
+    return { speciesId: item.speciesId, seriesId: chosen.seriesId, completedAt: new Date(completedAt).toISOString(), pointsAwarded: item.pointsAwarded };
+  });
+  for (const item of observations) {
+    if (item.completedTarget && (!completedSpecies.has(item.speciesId) || item.pointsAwarded === 0)) throw new Error("備份中的目標完成紀錄與進度不一致。");
+  }
+  for (const speciesId of completedSpecies) {
+    if (!observations.some((item) => item.speciesId === speciesId && item.completedTarget)) throw new Error("備份缺少已解鎖目標的觀察紀錄。");
+  }
+  return { observations, progress };
+}
+
+async function exportBackup() {
+  const filenameDate = new Date().toISOString().slice(0, 10);
+  try {
+    const payload = {
+      format: "reality-catch-backup", version: 1, exportedAt: new Date().toISOString(),
+      observations: await Promise.all(state.snapshot.observations.map(async ({ photoBlob, ...item }) => ({ ...item, photoDataUrl: await readBlobAsDataUrl(photoBlob) }))),
+      progress: state.snapshot.progress,
+    };
+    const file = new Blob([JSON.stringify(payload)], { type: "application/json" });
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a"); link.href = url; link.download = `field-notes-backup-${filenameDate}.json`;
+    document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast("備份已下載，請妥善保存 JSON 檔。", "success");
+  } catch (error) { toast(error.message || "備份匯出失敗。", "error"); }
+}
+
+async function importBackup(file) {
+  if (file.size > 100 * 1024 * 1024) throw new Error("備份檔超過 100 MB，無法還原。");
+  let payload;
+  try { payload = JSON.parse(await file.text()); }
+  catch { throw new Error("無法讀取備份 JSON，請確認檔案完整。"); }
+  const backup = validateBackup(payload);
+  if (!confirm(`將還原 ${backup.observations.length} 則觀察紀錄與 ${backup.progress.length} 個解鎖進度，並取代這個瀏覽器目前的示範資料。要繼續嗎？`)) return;
+  await mockStore.restoreBackup(state.user, backup);
+  await refresh();
+  toast("備份還原完成。", "success");
+}
+
 function render() {
   clearRecordUrls();
   if (!state.user) { app.innerHTML = renderLogin(); return; }
-  app.innerHTML = `${renderHeader()}<main class="main-shell">${renderPage()}</main>${renderMobileNav()}${state.modal ? renderObservationModal() : ""}<footer class="demo-footer">示範模式・資料只保存在此瀏覽器 <button class="text-button" data-action="clear-data">清除示範資料</button></footer>`;
+  app.innerHTML = `${renderHeader()}<main class="main-shell">${renderPage()}</main>${renderMobileNav()}${state.modal ? renderObservationModal() : ""}<footer class="demo-footer"><span>示範模式・資料只保存在此瀏覽器</span><button class="text-button" data-action="export-backup">匯出備份</button><button class="text-button" data-action="import-backup">還原備份</button><input id="backup-file" class="visually-hidden" type="file" accept="application/json,.json"/><button class="text-button" data-action="clear-data">清除示範資料</button></footer>`;
   if (state.modal) document.querySelector("#species-search")?.focus();
-  app.querySelectorAll('input[type="file"]').forEach((input) => input.addEventListener("cancel", () => toast("未選取新照片，原有照片會保留。", "info")));
+  app.querySelectorAll('input[type="file"]').forEach((input) => input.addEventListener("cancel", () => toast(input.id === "backup-file" ? "未選取備份，資料沒有變更。" : "未選取新照片，原有照片會保留。", "info")));
 }
 
 function renderLogin() {
@@ -121,6 +202,8 @@ function updateSpeciesOptions() {
   const input = document.querySelector("#species-search"); const holder = document.querySelector("#species-options");
   if (!input || !holder) return;
   state.search = input.value;
+  // Editing a selected name starts a new search; never submit the stale selection.
+  state.selectedSpeciesId = "";
   const options = species.filter((item) => item.category === state.category && item.name.includes(state.search));
   holder.classList.toggle("visible", Boolean(state.search));
   holder.innerHTML = options.map((item) => `<button type="button" class="species-option" data-action="select-species" data-species="${item.id}"><span>${categories[state.category].icon}</span><span><b>${esc(item.name)}</b><small>${levelLabel(item)} · ${esc(series.find((group) => group.id === item.seriesId)?.name || "自然觀察")}</small></span><span class="option-points">${item.score} 點</span></button>`).join("") || `<div class="no-options">沒有符合的物種</div>`;
@@ -175,6 +258,8 @@ app.addEventListener("click", async (event) => {
   if (action === "clear-species") { state.selectedSpeciesId = ""; state.search = ""; render(); document.querySelector("#species-search")?.focus(); }
   if (action === "toggle-tag") { const tag = button.dataset.tag; state.selectedTags = state.selectedTags.includes(tag) ? state.selectedTags.filter((item) => item !== tag) : [...state.selectedTags, tag]; render(); }
   if (action === "safety") toast("友善觀察：不採摘、不捕捉、不餵食，保持距離並遠離鳥巢。", "info");
+  if (action === "export-backup") await exportBackup();
+  if (action === "import-backup") document.querySelector("#backup-file")?.click();
   if (action === "clear-data") {
     if (confirm("要清除此瀏覽器的示範帳號、觀察紀錄與進度嗎？此動作無法復原。")) { await mockStore.clearDemoData(); state.user = null; state.page = "home"; state.snapshot = { observations: [], progress: [], points: 0 }; await refresh(); }
   }
@@ -186,6 +271,13 @@ app.addEventListener("change", async (event) => {
     state.collectionSort = event.target.value;
     render();
     app.querySelector("#collection-sort")?.focus();
+    return;
+  }
+  if (event.target.matches("#backup-file")) {
+    const file = event.target.files?.[0]; event.target.value = "";
+    if (!file) return;
+    try { await importBackup(file); }
+    catch (error) { toast(error.message || "備份還原失敗，原有資料沒有變更。", "error"); }
     return;
   }
   if (!event.target.matches("#camera-file, #gallery-file")) return;

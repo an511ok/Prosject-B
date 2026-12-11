@@ -365,7 +365,7 @@ button:disabled { opacity: .65; cursor: wait; }
 .result-done { width: 100%; min-height: 44px; margin-top: 15px; font-size: 10px; }
 
 /* Footer, navigation, notices */
-.demo-footer { min-height: 40px; display: flex; align-items: center; justify-content: center; gap: 8px; color: #a0a69d; font-size: 8px; }
+.demo-footer { min-height: 40px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; color: #a0a69d; font-size: 8px; }
 .demo-footer .text-button { padding: 4px; color: #8b9486; font-size: 8px; text-decoration: underline; text-underline-offset: 2px; }
 .mobile-nav { display: none; }
 .toast-region { position: fixed; z-index: 50; right: 18px; bottom: 18px; width: min(390px, calc(100vw - 36px)); pointer-events: none; }
@@ -458,7 +458,7 @@ button:disabled { opacity: .65; cursor: wait; }
   .points-card, .safety-card { min-height: 68px; padding: 11px 14px; }
   .points-icon, .safety-symbol { width: 32px; height: 32px; }
   .points-note { font-size: 8px; }
-  .demo-footer { padding: 0 8px 60px; font-size: 7px; }
+  .demo-footer { padding: 8px 8px 60px; font-size: 7px; }
   .demo-footer .text-button { font-size: 7px; }
   .mobile-nav { position: fixed; z-index: 5; right: 0; bottom: 0; left: 0; height: calc(59px + env(safe-area-inset-bottom)); padding: 5px 9px env(safe-area-inset-bottom); display: flex; justify-content: space-around; border-top: 1px solid #e7e9e2; background: #fbfcf9f5; backdrop-filter: blur(12px); }
   .mobile-nav-link { min-width: 60px; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border: 0; color: #91988d; background: transparent; cursor: pointer; }
