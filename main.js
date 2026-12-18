@@ -1,4 +1,4 @@
-import { categories, orderedSpecies, pointAchievements, series, species, tags } from "./data.js";
+import { categories, orderedSpecies, pointAchievements, series, species, tags } from "./data.js?v=20261218-achievement-journey-2";
 import { mockStore } from "./mockStore.js";
 import { firebaseConfigured } from "./firebase-config.js";
 import { signInWithGoogle, signOutFirebaseUser, subscribeToAuthState } from "./firebase-auth.js";
