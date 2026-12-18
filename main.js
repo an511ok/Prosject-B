@@ -1,4 +1,4 @@
-import { categories, orderedSpecies, series, species, tags } from "./data.js";
+import { categories, orderedSpecies, pointAchievements, series, species, tags } from "./data.js";
 import { mockStore } from "./mockStore.js";
 import { firebaseConfigured } from "./firebase-config.js";
 import { signInWithGoogle, signOutFirebaseUser, subscribeToAuthState } from "./firebase-auth.js";
@@ -19,6 +19,14 @@ const countFor = (category) => state.snapshot.progress.filter((item) => species.
 const categoryLabel = (key) => categories[key]?.label || "自然觀察";
 const levelLabel = (item) => `第 ${String(item.sequenceOrder).padStart(2, "0")} 關`;
 const dateLabel = (iso) => new Intl.DateTimeFormat("zh-TW", { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+const unlockedPointAchievements = (points = state.snapshot.points) => pointAchievements.filter((item) => points >= item.points);
+const nextPointAchievement = (points = state.snapshot.points) => pointAchievements.find((item) => points < item.points) || null;
+const pointProgress = (points = state.snapshot.points, target = nextPointAchievement(points)) => {
+  if (!target) return 100;
+  const previous = unlockedPointAchievements(points).at(-1)?.points || 0;
+  return Math.max(0, Math.min(100, ((points - previous) / (target.points - previous)) * 100));
+};
+
 
 function toast(message, type = "info") {
   clearTimeout(toastTimer);
@@ -181,10 +189,26 @@ function renderPage() {
 function renderHome() {
   const plants = currentTarget("plant"); const birds = currentTarget("bird");
   return `<section class="welcome-row"><div><div class="eyebrow">${new Intl.DateTimeFormat("zh-TW", { month: "long", day: "numeric", weekday: "long" }).format(new Date())} ・ 一起出門看看</div><h1>嗨，${esc(state.user.displayName)} <span class="wave">✳</span></h1><p class="muted">日常裡總有新的小小發現。</p></div><div class="streak-chip"><span>✦</span> 累積觀察 <b>${state.snapshot.observations.length}</b> 次</div></section>
-    <section class="home-hero"><div class="hero-copy"><span class="hero-kicker">FIELD JOURNAL · No. 01</span><h2>今天，發現一種<br/><em>新的生命。</em></h2><p>挑一個線索，走進身邊的自然。</p><button class="button button-light" data-action="go" data-page="explore">開始探索 <span>↗</span></button></div><div class="hero-illustration" aria-hidden="true"><div class="sun"></div><div class="hero-plant plant-a">❧</div><div class="hero-plant plant-b">✿</div><div class="hero-bird">⌁</div><div class="hill hill-back"></div><div class="hill hill-front"></div><span class="hero-number">01</span></div><div class="hero-side-note">WILD THINGS<br/>ARE CLOSER<br/>THAN YOU THINK</div></section>
+    <section class="home-hero"><div class="hero-copy"><span class="hero-kicker">FIELD JOURNAL · No. 01</span><h2>今天，發現一種<br/><em>新的生命。</em></h2><p>挑一個線索，走進身邊的自然。</p><button class="button button-light" data-action="go" data-page="explore">開始探索 <span>↗</span></button></div><div class="hero-illustration" aria-hidden="true"><div class="sun"></div><div class="hero-plant plant-a">❧</div><div class="hero-plant plant-b">✿</div><div class="hero-bird">⌁</div><div class="hill hill-back"></div><div class="hill hill-front"></div><span class="hero-number">01</span><span class="hero-firefly firefly-one">✦</span><span class="hero-firefly firefly-two">✧</span><span class="hero-leaf leaf-drift-one">❧</span><span class="hero-leaf leaf-drift-two">✿</span></div><div class="hero-side-note">WILD THINGS<br/>ARE CLOSER<br/>THAN YOU THINK</div></section>
     <div class="section-heading"><div><div class="eyebrow">YOUR FIELD GUIDE</div><h2>探索進行中</h2></div><button class="inline-link" data-action="go" data-page="explore">查看全部 <span>→</span></button></div>
     <section class="category-grid">${renderCategoryCard("plant", plants)}${renderCategoryCard("bird", birds)}</section>
+    ${renderJourneyCard()}
     <section class="overview-bottom"><div class="points-card"><div class="points-icon">✳</div><div><span class="eyebrow">累積探索點數</span><div class="points-value">${state.snapshot.points}<small> pts</small></div></div><span class="points-note">每個新發現<br/>都是一步</span></div><button class="safety-card" data-action="safety"><span class="safety-symbol">♡</span><span><b>友善觀察小約定</b><small>保持距離，讓每個生命自在生活。</small></span><span class="safety-arrow">↗</span></button></section>`;
+}
+
+function renderJourneyCard() {
+  const points = state.snapshot.points;
+  const unlocked = unlockedPointAchievements(points);
+  const next = nextPointAchievement(points);
+  const currentRank = unlocked.at(-1);
+  const progress = next ? pointProgress(points, next) : 100;
+  const maxPoints = pointAchievements.at(-1).points;
+  return `<section class="journey-card">
+    <div class="journey-top"><div class="journey-emblem" aria-hidden="true">${next ? next.icon : "🏆"}</div><div class="journey-copy"><span class="eyebrow">YOUR WILD JOURNEY · ${currentRank ? `RANK ${String(unlocked.length).padStart(2, "0")}` : "RANK 00"}</span><h3>${next ? `下一枚徽章：${esc(next.title)}` : "生態守護者，旅程全破關！"}</h3><p>${next ? `再獲得 ${Math.max(0, next.points - points)} 點即可解鎖 · ${points} / ${next.points} 點` : "所有點數成就都已解鎖，感謝你照顧身邊的自然。"}</p></div><button class="journey-link" data-action="go" data-page="achievements">成就圖鑑 <span>↗</span></button></div>
+    <div class="trail-meter"><div class="trail-meter-fill" style="width:${Math.min(100, points / maxPoints * 100)}%"></div></div>
+    <div class="trail-nodes" aria-label="自然成就解鎖進度">${pointAchievements.map((item) => { const done = points >= item.points; const current = item.id === next?.id; return `<span class="trail-node ${done ? "is-earned" : current ? "is-next" : "is-locked"}" title="${esc(item.title)} · ${item.points} 點"><i>${done ? "✓" : item.icon}</i></span>`; }).join("")}</div>
+    <div class="trail-foot"><span>目前稱號・${esc(currentRank?.title || "新手觀察員")}</span><span>✦ ${points} / ${maxPoints} 點</span></div>
+  </section>`;
 }
 
 function renderCategoryCard(category, target) {
@@ -212,10 +236,18 @@ function renderCollection() {
 }
 
 function renderAchievements() {
-  const unlocked = series.filter((group) => earnedForSeries(group) === group.speciesIds.length).length;
-  return `<section class="page-heading"><div><div class="eyebrow">A LITTLE RECOGNITION</div><h1>探索成就 <span class="heading-flower">✳</span></h1><p class="muted">每一枚徽章，都是你曾經停下腳步的證明。</p></div><div class="badge-total"><b>${unlocked}<span> / ${series.length}</span></b><small>已解鎖徽章</small></div></section>
-    <section class="achievement-score"><div class="achievement-score-mark">✳</div><div><span class="eyebrow">TOTAL DISCOVERY POINTS</span><strong>${state.snapshot.points}</strong><small>探索點數</small></div><div class="achievement-progress">${["plant", "bird"].map((cat) => `<div class="achievement-mini"><span>${categories[cat].icon} ${categories[cat].label}</span><b>${countFor(cat)} / ${totalFor(cat)}</b><div class="progress-track"><span style="width:${totalFor(cat) ? countFor(cat) / totalFor(cat) * 100 : 0}%"></span></div></div>`).join("")}</div></section>
-    <div class="section-heading"><div><div class="eyebrow">COLLECT YOUR MOMENTS</div><h2>系列徽章</h2></div><span class="muted small">${unlocked} 枚已解鎖</span></div><section class="badge-grid">${series.map((group, idx) => { const count = earnedForSeries(group); const done = count === group.speciesIds.length; return `<article class="badge-card ${done ? "unlocked" : "locked"}"><div class="badge-art badge-${group.category}"><span>${done ? (group.category === "plant" ? "✿" : "✧") : "✳"}</span><small>${done ? "UNLOCKED" : "LOCKED"}</small></div><div class="badge-copy"><span class="eyebrow">${categories[group.category].label}系列 · ${String(idx + 1).padStart(2, "0")}</span><h3>${esc(group.badge)}</h3><p>${esc(group.description)}</p><div class="badge-progress"><div class="progress-track"><span style="width:${count / group.speciesIds.length * 100}%"></span></div><small>${count} / ${group.speciesIds.length} 種已發現</small></div><span class="badge-state">${done ? "✓ 徽章已解鎖" : "⌑ 尚未解鎖"}</span></div></article>`; }).join("")}</section>`;
+  const points = state.snapshot.points;
+  const pointUnlocked = unlockedPointAchievements(points);
+  const seriesUnlocked = series.filter((group) => earnedForSeries(group) === group.speciesIds.length).length;
+  const achievementCount = pointAchievements.length + series.length;
+  const unlockedCount = pointUnlocked.length + seriesUnlocked;
+  const currentRank = pointUnlocked.at(-1);
+  const next = nextPointAchievement(points);
+  return `<section class="page-heading"><div><div class="eyebrow">A LITTLE RECOGNITION</div><h1>探索成就 <span class="heading-flower">✳</span></h1><p class="muted">累積探索點數、完成自然圖鑑，逐步點亮你的旅程徽章。</p></div><div class="badge-total"><b>${unlockedCount}<span> / ${achievementCount}</span></b><small>已解鎖成就</small></div></section>
+    <section class="achievement-score"><div class="achievement-score-mark">${currentRank?.icon || "🌿"}</div><div><span class="eyebrow">自然探索階級</span><strong>${esc(currentRank?.title || "新手觀察員")}</strong><small>${points} 探索點數</small></div><div class="achievement-progress">${["plant", "bird"].map((cat) => `<div class="achievement-mini"><span>${categories[cat].icon} ${categories[cat].label}</span><b>${countFor(cat)} / ${totalFor(cat)}</b><div class="progress-track"><span style="width:${totalFor(cat) ? countFor(cat) / totalFor(cat) * 100 : 0}%"></span></div></div>`).join("")}</div></section>
+    <div class="section-heading"><div><div class="eyebrow">LEVEL UP WITH DISCOVERY POINTS</div><h2>自然旅程徽章</h2></div><span class="muted small">${pointUnlocked.length} / ${pointAchievements.length} 枚已解鎖</span></div>
+    <section class="milestone-grid">${pointAchievements.map((item, idx) => { const done = points >= item.points; const isNext = item.id === next?.id; const progress = done ? 100 : isNext ? pointProgress(points, item) : Math.min(100, points / item.points * 100); return `<article class="milestone-card ${done ? "unlocked" : "locked"} ${isNext ? "is-next" : ""}"><div class="milestone-art"><span>${done ? "✓" : item.icon}</span><small>${done ? "獲得徽章" : isNext ? "目前目標" : "尚未解鎖"}</small></div><div class="milestone-copy"><div class="milestone-meta"><span>旅程階級 ${String(idx + 1).padStart(2, "0")}</span><b>✦ ${item.points} 點</b></div><h3>${esc(item.title)}</h3><p>${esc(item.description)}</p><div class="milestone-progress"><div class="progress-track"><span style="width:${progress}%"></span></div><small>${done ? `${item.points} / ${item.points} 點` : `${points} / ${item.points} 點`}</small></div></div></article>`; }).join("")}</section>
+    <div class="section-heading"><div><div class="eyebrow">COLLECT YOUR MOMENTS</div><h2>自然圖鑑系列徽章</h2></div><span class="muted small">${seriesUnlocked} / ${series.length} 枚已解鎖</span></div><section class="badge-grid">${series.map((group, idx) => { const count = earnedForSeries(group); const done = count === group.speciesIds.length; return `<article class="badge-card ${done ? "unlocked" : "locked"}"><div class="badge-art badge-${group.category}"><span>${done ? (group.category === "plant" ? "✿" : "✧") : "✳"}</span><small>${done ? "UNLOCKED" : "LOCKED"}</small></div><div class="badge-copy"><span class="eyebrow">${categories[group.category].label}系列 · ${String(idx + 1).padStart(2, "0")}</span><h3>${esc(group.badge)}</h3><p>${esc(group.description)}</p><div class="badge-progress"><div class="progress-track"><span style="width:${count / group.speciesIds.length * 100}%"></span></div><small>${count} / ${group.speciesIds.length} 種已發現</small></div><span class="badge-state">${done ? "✓ 徽章已解鎖" : "⌑ 尚未解鎖"}</span></div></article>`; }).join("")}</section>`;
 }
 
 function renderObservationModal() {
@@ -255,15 +287,18 @@ async function normalizeImage(file) {
   return blob;
 }
 
-function showSaveResult(result, chosen) {
+function showSaveResult(result, chosen, pointsBefore) {
   const next = currentTarget(state.category);
   const group = series.find((item) => item.id === chosen.seriesId);
   const seriesCount = group ? earnedForSeries(group) : 0;
   const seriesDone = group && seriesCount === group.speciesIds.length;
   const newlyCompletedBadge = result.completedTarget && seriesDone;
-   state.modal = false; state.saving = false; resetPhoto(); state.selectedSpeciesId = ""; state.selectedLevelId = ""; state.selectedTags = []; state.search = "";
+  const newlyUnlocked = result.completedTarget ? pointAchievements.find((item) => pointsBefore < item.points && state.snapshot.points >= item.points) : null;
+  const nextMilestone = nextPointAchievement();
+  const milestoneProgress = pointProgress();
+  state.modal = false; state.saving = false; resetPhoto(); state.selectedSpeciesId = ""; state.selectedLevelId = ""; state.selectedTags = []; state.search = "";
   render();
-  const overlay = document.createElement("div"); overlay.className = "result-backdrop"; overlay.innerHTML = `<section class="result-card" role="dialog" aria-modal="true"><button class="icon-button result-close" aria-label="關閉結果" data-result-close>×</button><div class="result-seal ${result.completedTarget ? "complete" : "saved"}">${result.completedTarget ? "✓" : "▤"}</div><div class="eyebrow">${result.completedTarget ? "LEVEL COMPLETE" : "FIELD NOTE SAVED"}</div><h2>${result.completedTarget ? "新的發現，收入囊中。" : "觀察紀錄已保存。"}</h2><p>${result.completedTarget ? `你完成了「${esc(chosen.name)}」的探索目標。` : `已收藏「${esc(chosen.name)}」，該關已完成，這次沒有重複發放點數。`}</p>${result.completedTarget ? `<div class="result-points">+${result.pointsAwarded}<small>探索點數</small></div>` : `<div class="result-zero">本次得分 <b>0 點</b></div>`}<div class="result-series"><span>✳</span><div><small>${esc(group?.name || "自然發現")}系列進度</small><b>${seriesCount} / ${group?.speciesIds.length || 0} 種已發現</b></div>${seriesDone ? `<strong>徽章解鎖</strong>` : ""}</div>${newlyCompletedBadge ? `<div class="badge-unlock-note">✧ 新徽章解鎖：${esc(group.badge)}</div>` : ""}${next ? `<div class="next-target-note"><span>建議繼續的未完成關卡</span><b>${categoryLabel(state.category)} · ${levelLabel(next)}（也可自由挑選）</b></div>` : `<div class="next-target-note"><span>分類目標完成</span><b>你已發現所有${categoryLabel(state.category)}目標！</b></div>`}<button class="button button-dark result-done" data-result-done>繼續探索 <span>↗</span></button></section>`;
+  const overlay = document.createElement("div"); overlay.className = "result-backdrop"; overlay.innerHTML = `<section class="result-card" role="dialog" aria-modal="true"><button class="icon-button result-close" aria-label="關閉結果" data-result-close>×</button><div class="result-leaf-spark" aria-hidden="true">❧ ✦ ❧</div><div class="result-seal ${result.completedTarget ? "complete" : "saved"}">${result.completedTarget ? "✓" : "▤"}</div><div class="eyebrow">${result.completedTarget ? "LEVEL COMPLETE" : "FIELD NOTE SAVED"}</div><h2>${result.completedTarget ? "探索破關，發現收入囊中！" : "觀察紀錄已保存。"}</h2><p>${result.completedTarget ? `你完成了「${esc(chosen.name)}」的探索目標。` : `已收藏「${esc(chosen.name)}」，這該關已完成，這次沒有重複發放點數。`}</p>${result.completedTarget ? `<div class="result-points">+${result.pointsAwarded}<small>探索點數</small></div>` : `<div class="result-zero">本次得分 <b>0 點</b></div>`}${newlyUnlocked ? `<div class="milestone-unlock-note"><span>${newlyUnlocked.icon}</span><div><small>新成就解鎖</small><b>${esc(newlyUnlocked.title)}</b><em>自然旅程階級 ${String(pointAchievements.indexOf(newlyUnlocked) + 1).padStart(2, "0")}</em></div><strong>GET!</strong></div>` : ""}<div class="result-series"><span>✳</span><div><small>${esc(group?.name || "自然發現")}系列進度</small><b>${seriesCount} / ${group?.speciesIds.length || 0} 種已發現</b></div>${seriesDone ? `<strong>徽章解鎖</strong>` : ""}</div>${newlyCompletedBadge ? `<div class="badge-unlock-note">✧ 系列徽章解鎖：${esc(group.badge)}</div>` : ""}${nextMilestone ? `<div class="next-achievement"><div class="next-achievement-head"><span>${nextMilestone.icon}</span><div><small>下一枚旅程徽章</small><b>${esc(nextMilestone.title)}</b></div><strong>${state.snapshot.points} / ${nextMilestone.points}</strong></div><div class="progress-track"><span style="width:${milestoneProgress}%"></span></div></div>` : `<div class="next-achievement achievement-complete">🌿 所有自然旅程徽章都已解鎖！</div>`}${next ? `<div class="next-target-note"><span>建議繼續的未完成關卡</span><b>${categoryLabel(state.category)} · ${levelLabel(next)}（也可自由挑選）</b></div>` : `<div class="next-target-note"><span>分類目標完成</span><b>你已發現所有${categoryLabel(state.category)}目標！</b></div>`}<button class="button button-dark result-done" data-result-done>繼續探索 <span>↗</span></button></section>`;
   document.body.append(overlay); overlay.querySelector("[data-result-done]").addEventListener("click", () => { overlay.remove(); state.page = "explore"; refresh(); }); overlay.querySelector("[data-result-close]").addEventListener("click", () => overlay.remove());
 }
 
@@ -329,9 +364,10 @@ app.addEventListener("submit", async (event) => {
   if (!chosen) { toast("請先選擇你觀察到的物種。", "error"); document.querySelector("#species-search")?.focus(); return; }
   state.saving = true; render();
   try {
+    const pointsBefore = state.snapshot.points;
     const result = await mockStore.saveObservation(state.user, { category: state.category, speciesId: chosen.id, tags: [...state.selectedTags], photoBlob: state.photoBlob });
     state.selectedLevelId = "";
-    await refresh(); showSaveResult(result, chosen);
+    await refresh(); showSaveResult(result, chosen, pointsBefore);
   } catch (error) { state.saving = false; render(); toast(error.message || "保存失敗，紀錄尚未完成；請檢查連線後重試。", "error"); }
 });
 

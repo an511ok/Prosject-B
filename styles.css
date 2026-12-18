@@ -537,3 +537,99 @@ button:disabled { opacity: .65; cursor: wait; }
   .photo-actions { gap: 5px; }
   .photo-btn { padding: 0 8px; }
 }
+
+/* A living field guide: botanical details and a visible achievement trail */
+.home-hero { background: radial-gradient(ellipse at 78% 16%, #8a946044, transparent 30%), linear-gradient(115deg, #405945, #50664b 64%, #66745a); }
+.home-hero::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .14; background: radial-gradient(ellipse at 8% 110%, #d8ddad 0 1px, transparent 2px), radial-gradient(ellipse at 91% 12%, #d8ddad 0 1px, transparent 2px); background-size: 27px 31px, 35px 38px; }
+.hero-firefly, .hero-leaf { position: absolute; z-index: 2; pointer-events: none; }
+.hero-firefly { color: #f0e7a9; font-size: 14px; text-shadow: 0 0 13px #f6e8a9b5; animation: firefly 3.4s ease-in-out infinite alternate; }
+.firefly-one { top: 27px; left: 56%; }
+.firefly-two { top: 93px; right: 8%; font-size: 11px; animation-delay: 1.2s; }
+.hero-leaf { color: #b9c795; opacity: .62; filter: drop-shadow(0 4px 3px #263b2d30); }
+.leaf-drift-one { top: 14px; right: 29%; font-size: 26px; transform: rotate(27deg); animation: leaf-drift 8s ease-in-out infinite; }
+.leaf-drift-two { bottom: 58px; left: 8%; font-size: 16px; color: #e2cf96; animation: leaf-drift 7s ease-in-out infinite reverse; }
+@keyframes firefly { from { opacity: .45; transform: translateY(2px) scale(.9); } to { opacity: 1; transform: translateY(-5px) scale(1.12); } }
+@keyframes leaf-drift { 0%, 100% { translate: 0 0; rotate: 0deg; } 50% { translate: 5px -7px; rotate: 9deg; } }
+.journey-card { position: relative; overflow: hidden; margin-top: 17px; padding: 20px 23px 15px; border: 1px solid #e3e8d9; border-radius: 9px; background: radial-gradient(ellipse at 100% 0%, #e8efdb 0, transparent 42%), linear-gradient(110deg, #fffefa, #f8faf4); }
+.journey-card::after { content: "❧"; position: absolute; right: -10px; top: -29px; color: #7e956126; font-size: 100px; transform: rotate(-30deg); pointer-events: none; }
+.journey-top { position: relative; z-index: 1; display: flex; align-items: center; gap: 13px; }
+.journey-emblem { width: 43px; height: 43px; flex: 0 0 auto; display: grid; place-items: center; border: 1px solid #d9e2cc; border-radius: 50%; color: #647a54; background: #eef3e6; font-size: 22px; box-shadow: 0 3px 10px #415a3212; }
+.journey-copy { min-width: 0; flex: 1; }
+.journey-copy .eyebrow { color: #88947d; font-size: 7px; }
+.journey-copy h3 { margin: 3px 0 2px; font-family: "Noto Sans TC",sans-serif; color: #364a39; font-size: 13px; }
+.journey-copy p { margin: 0; color: #899286; font-size: 9px; }
+.journey-link { min-height: 44px; position: relative; z-index: 1; padding: 0 10px; border: 1px solid #e1e7d9; border-radius: 5px; color: #667956; background: #ffffffc7; font-size: 9px; font-weight: 700; cursor: pointer; }
+.journey-link span { margin-left: 4px; font-size: 12px; }
+.trail-meter { height: 5px; position: relative; z-index: 1; overflow: hidden; margin: 17px 5px 0; border-radius: 5px; background: #e6eadf; }
+.trail-meter-fill { height: 100%; border-radius: inherit; background: linear-gradient(90deg, #9db27a, #d0ba6d); transition: width .5s ease; }
+.trail-nodes { display: flex; justify-content: space-between; position: relative; z-index: 1; margin: -11px 0 0; }
+.trail-node { width: 26px; height: 26px; display: grid; place-items: center; border: 3px solid #fbfcf8; border-radius: 50%; color: #a1aa98; background: #dfe4da; box-shadow: 0 1px 4px #374b3118; }
+.trail-node i { font-size: 12px; font-style: normal; }
+.trail-node.is-earned { color: white; background: #7d9369; }
+.trail-node.is-next { color: #6d7e4d; background: #f4edc9; box-shadow: 0 0 0 3px #e3dbb552; animation: next-pulse 1.8s ease-in-out infinite; }
+.trail-node.is-locked { color: #9ea69b; background: #ecefe9; }
+@keyframes next-pulse { 50% { box-shadow: 0 0 0 6px #e3dbb522; } }
+.trail-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; color: #8e9786; font-size: 8px; }
+.trail-foot span:last-child { color: #78865e; font-weight: 700; }
+.milestone-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.milestone-card { min-height: 128px; display: flex; align-items: center; gap: 13px; padding: 14px; border: 1px solid #e6e9e2; border-radius: 8px; background: linear-gradient(120deg, white 55%, #f5f7f0); }
+.milestone-card.is-next { border-color: #d4dfc6; box-shadow: 0 4px 15px #57734a10; }
+.milestone-art { width: 72px; height: 88px; flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; position: relative; overflow: hidden; border-radius: 7px 7px 20px 7px; color: #667a52; background: radial-gradient(circle at 50% 30%, #fff 0 12px, transparent 13px), linear-gradient(155deg, #edf2e6, #dfe8d7); }
+.milestone-art::after { content: ""; width: 52px; height: 52px; position: absolute; right: -24px; bottom: -27px; border: 1px solid #80966d40; border-radius: 50%; box-shadow: 0 0 0 7px #80966d14, 0 0 0 14px #80966d10; }
+.milestone-art > span { z-index: 1; font-size: 23px; }
+.milestone-art > small { z-index: 1; color: #7f8e73; font-size: 7px; }
+.milestone-card.locked .milestone-art { filter: saturate(.55); background: linear-gradient(155deg, #f0f1ee, #e8ebe5); }
+.milestone-card.unlocked .milestone-art { color: #f8f8ec; background: radial-gradient(circle at 50% 30%, #91a77f 0 15px, transparent 16px), linear-gradient(155deg, #dce7d2, #b9c9aa); }
+.milestone-card.unlocked .milestone-art > small { color: #637b56; }
+.milestone-copy { min-width: 0; flex: 1; }
+.milestone-meta { display: flex; align-items: center; justify-content: space-between; gap: 5px; color: #9ba295; font-size: 7px; }
+.milestone-meta b { color: #887849; white-space: nowrap; font-size: 8px; }
+.milestone-copy h3 { margin: 5px 0 3px; color: #3d4e3d; font-family: "Noto Sans TC",sans-serif; font-size: 13px; }
+.milestone-copy p { min-height: 27px; margin: 0; color: #8d9589; font-size: 8px; line-height: 1.55; }
+.milestone-progress { margin-top: 8px; }
+.milestone-progress .progress-track { height: 4px; background: #e8ece4; }
+.milestone-progress .progress-track span { background: linear-gradient(90deg, #91a97c, #c2b76e); }
+.milestone-progress small { display: block; margin-top: 4px; color: #9aa194; font-size: 7px; text-align: right; }
+.milestone-card.unlocked .milestone-progress small { color: #708567; }
+.result-card { overflow: hidden; }
+.result-leaf-spark { position: absolute; top: 12px; left: 50%; color: #8b9d70; font-size: 13px; opacity: .48; transform: translateX(-50%); letter-spacing: 17px; white-space: nowrap; }
+.milestone-unlock-note { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 10px 12px; border: 1px solid #e6dfbd; border-radius: 7px; text-align: left; background: linear-gradient(105deg, #fbf7e7, #f2f4e6); box-shadow: 0 4px 14px #947c2412; animation: badge-pop .4s ease-out both; }
+.milestone-unlock-note > span { font-size: 23px; }
+.milestone-unlock-note > div { flex: 1; }
+.milestone-unlock-note small, .milestone-unlock-note b, .milestone-unlock-note em { display: block; }
+.milestone-unlock-note small { color: #97885c; font-size: 7px; }
+.milestone-unlock-note b { margin: 2px 0; color: #5d6546; font-size: 11px; }
+.milestone-unlock-note em { color: #999477; font-size: 7px; font-style: normal; }
+.milestone-unlock-note > strong { color: #a18a46; font-size: 8px; letter-spacing: .1em; }
+@keyframes badge-pop { from { opacity: 0; transform: scale(.96) translateY(6px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+.next-achievement { margin-top: 9px; padding: 9px 11px; border: 1px solid #e6e9df; border-radius: 6px; background: #f9faf6; text-align: left; }
+.next-achievement-head { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
+.next-achievement-head > span { font-size: 17px; }
+.next-achievement-head > div { flex: 1; }
+.next-achievement-head small, .next-achievement-head b { display: block; }
+.next-achievement-head small { color: #969d90; font-size: 7px; }
+.next-achievement-head b { margin-top: 2px; color: #58674d; font-size: 9px; }
+.next-achievement-head > strong { color: #858d7e; font-size: 8px; }
+.next-achievement .progress-track { height: 4px; }
+.next-achievement .progress-track span { background: linear-gradient(90deg, #8fa579, #c5b86f); }
+.achievement-complete { color: #667956; font-size: 9px; text-align: center; }
+
+@media (max-width: 860px) {
+  .milestone-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .journey-card { padding: 15px 14px 12px; }
+  .journey-top { align-items: flex-start; gap: 9px; }
+  .journey-emblem { width: 37px; height: 37px; font-size: 19px; }
+  .journey-copy h3 { font-size: 11px; }
+  .journey-copy p { font-size: 8px; line-height: 1.5; }
+  .journey-link { min-height: 44px; padding: 0 7px; font-size: 8px; }
+  .trail-nodes { margin-top: -10px; }
+  .trail-node { width: 23px; height: 23px; }
+  .trail-node i { font-size: 10px; }
+  .trail-foot { font-size: 7px; }
+  .milestone-card { min-height: 116px; gap: 10px; padding: 11px; }
+  .milestone-art { width: 61px; height: 78px; }
+  .milestone-copy h3 { font-size: 12px; }
+  .milestone-copy p { font-size: 7px; }
+}

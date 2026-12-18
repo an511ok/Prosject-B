@@ -56,3 +56,13 @@ export const series = [
 export const orderedSpecies = (category) => species
   .filter((item) => item.category === category && item.active !== false)
   .sort((a, b) => a.sequenceOrder - b.sequenceOrder);
+
+
+export const pointAchievements = [
+  { id: "first-sprout", title: "萌芽觀察者", points: 10, icon: "🌱", description: "第一次完成自然觀察。" },
+  { id: "green-trail", title: "綠徑漫遊者", points: 50, icon: "🍃", description: "沿著線索，認識更多身邊的生命。" },
+  { id: "canopy-scout", title: "樹冠尋跡者", points: 100, icon: "🌳", description: "把目光帶到枝葉與季節的變化。" },
+  { id: "wing-watcher", title: "飛羽記錄家", points: 180, icon: "🪶", description: "聽見城市裡的鳥鄰居。" },
+  { id: "nature-collector", title: "自然圖鑑家", points: 260, icon: "🧭", description: "持續探索，讓自然收藏更加完整。" },
+  { id: "field-naturalist", title: "生態守護者", points: 330, icon: "🏆", description: "完成所有探索目標，成為熟練的自然觀察家。" },
+];
